@@ -1,4 +1,5 @@
 # Is My Mic Active? 
+<img width="196" height="109" alt="image" src="https://github.com/user-attachments/assets/89802f43-9c16-45af-843f-4d09854c4339" />
 
 Hey there! Wondering if your microphone is actually on—or secretly muted? **Is My Mic Active?** keeps an eye on it for you!
 
