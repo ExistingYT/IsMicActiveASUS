@@ -1,13 +1,13 @@
-﻿using System;
-using System.Windows.Forms;
-using NAudio.CoreAudioApi;
-using System.IO;
+﻿using NAudio.CoreAudioApi;
 using System.Diagnostics;
+using System;
 namespace MicMonitor
 {
     internal class Program
     {
         public static string targetGuid;
+        public static string CurrentColor = "";
+
         public static void ChangeDeviceGUID()
         {
             string installPath = AppDomain.CurrentDomain.BaseDirectory;
@@ -56,56 +56,95 @@ namespace MicMonitor
                 MessageBox.Show("Error:\n" + ex.Message);
             }
         }
+
         [STAThread]
         static void Main(string[] args)
         {
-            
-            using var enumerator = new MMDeviceEnumerator();
-            ChangeDeviceGUID();
-            MMDevice mic = null;
-
             try
             {
-                // Find device by its specific ID
-                mic = enumerator.GetDevice($"{targetGuid}");
-            }
-            catch
-            {
-                // Fallback to default capture device if exact ID string format differs
-                mic = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
-            }
-            using var tray = new SysIcnTray();  
-            // 1. Initial State Check
-            if (mic.AudioEndpointVolume.Mute)
-            {
-                tray.ChangeIcon("NA.ico");
-                tray.ChangeTitle("Your Mic Is NOT Active.");
-            }
-            else
-            {
-                tray.ChangeIcon("IA.ico");
-                tray.ChangeTitle("Your Mic Is Active.");
-            }
-            // 2. Event Listener (Zero-CPU, triggers instantly on key press)
-            mic.AudioEndpointVolume.OnVolumeNotification += (AudioVolumeNotificationData data) =>
-            {
-                if (data.Muted)
+                if (File.Exists("Clr.txt"))
                 {
-                    tray.ChangeIcon("NA.ico");
+                    CurrentColor = File.ReadAllText("Clr.txt").Trim();
+                    if (string.IsNullOrWhiteSpace(CurrentColor) || CurrentColor == "DF")
+                    {
+                        CurrentColor = "";
+                    }
+                }
+
+                using var enumerator = new MMDeviceEnumerator();
+                ChangeDeviceGUID();
+                MMDevice mic = null;
+
+                try
+                {
+                    mic = enumerator.GetDevice($"{targetGuid}");
+                }
+                catch
+                {
+                    mic = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
+                }
+
+                using var tray = new SysIcnTray();
+
+                SysIcnTray.AppSignals.NewIcnClr = (newColor) =>
+                {
+                    CurrentColor = (newColor == "DF") ? "" : newColor;
+
+                    if (mic.AudioEndpointVolume.Mute)
+                    {
+                        tray.ChangeIcon($"NA{CurrentColor}.ico");
+                        tray.ChangeTitle("Your Mic Is NOT Active.");
+                    }
+                    else
+                    {
+                        tray.ChangeIcon($"IA{CurrentColor}.ico");
+                        tray.ChangeTitle("Your Mic Is Active.");
+                    }
+                };
+
+                if (mic.AudioEndpointVolume.Mute)
+                {
+                    tray.ChangeIcon($"NA{CurrentColor}.ico");
                     tray.ChangeTitle("Your Mic Is NOT Active.");
+                }
+                else if (!mic.AudioEndpointVolume.Mute)
+                {
+                    tray.ChangeIcon($"IA{CurrentColor}.ico");
+                    tray.ChangeTitle("Your Mic Is Active.");
                 }
                 else
                 {
-                    tray.ChangeIcon("IA.ico");
-                    tray.ChangeTitle("Your Mic Is Active.");
+                    tray.ChangeIcon("Err.ico");
+                    tray.ChangeTitle("Something went wrong.");
                 }
-            };
 
-            Application.Run();
+                mic.AudioEndpointVolume.OnVolumeNotification += (AudioVolumeNotificationData data) =>
+                {
+                    if (data.Muted)
+                    {
+                        tray.ChangeIcon($"NA{CurrentColor}.ico");
+                        tray.ChangeTitle("Your Mic Is NOT Active.");
+                    }
+                    else if (!data.Muted)
+                    {
+                        tray.ChangeIcon($"IA{CurrentColor}.ico");
+                        tray.ChangeTitle("Your Mic Is Active.");
+                    }
+                    else
+                    {
+                        tray.ChangeIcon("Err.ico");
+                        tray.ChangeTitle("Something went wrong.");
+                    }
+                };
 
-            mic.Dispose();
+                Application.Run();
+
+                mic.Dispose();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"An error has accured, please try again later. | {ex.Message}");
+            }
         }
-        
-
     }
 }
