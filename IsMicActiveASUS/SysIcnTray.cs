@@ -2,6 +2,9 @@
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
+using MicMonitor;
+using NAudio.CoreAudioApi;
+using Timer = System.Windows.Forms.Timer;
 
 public class SysIcnTray : IDisposable
 {
@@ -10,47 +13,84 @@ public class SysIcnTray : IDisposable
     public static class AppSignals
     {
         public static Action<string>? NewIcnClr;
+        public static Action<bool>? HaveMuted;
     }
 
     public SysIcnTray()
     {
+        using var enumerator = new MMDeviceEnumerator();
         tray = new NotifyIcon
         {
             Icon = SystemIcons.Application,
             Text = "Is My Mic On?",
             Visible = true
         };
-
+        Program.ChangeDeviceGUID();
         var menu = new ContextMenuStrip();
-        menu.Items.Add("About", null, (s, e) =>
+        menu.Items.Add("Mute/UnMute", null, (s, e) =>
         {
-            MessageBox.Show("Made by Existing_YT | @s1mpl7_e8i5t1ng on YT | github.com/ExistingYT");
+            bool MUTE;
+            if (Program.mic.AudioEndpointVolume.Mute)
+            {
+                MUTE = false;
+                AppSignals.HaveMuted?.Invoke(MUTE);
+            }
+            else if (!Program.mic.AudioEndpointVolume.Mute)
+            {
+                MUTE = true;
+                AppSignals.HaveMuted?.Invoke(MUTE);
+            }
+            Program.ChangeDeviceGUID();
         });
-        
         menu.Items.Add("Icon Color", null, (s, e) =>
         {
             using var colorWindow = new ColorPickerWindow();
             colorWindow.ShowDialog();
         });
 
-        menu.Items.Add("Mic GUID", null, (s, e) =>
+        menu.Items.Add("Microphone info", null, (s, e) =>
         {
-            if (File.Exists("GUID.txt"))
+            try
             {
-                string GUID = File.ReadAllText("GUID.txt");
-                MessageBox.Show($"Your microphones current GUID is : {GUID}  If this is wrong, change it in GUID.txt or rerun FindGUID.ps1");
+                using var enumerator = new MMDeviceEnumerator();
+                var defaultMic = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
+                MessageBox.Show(
+                    $"Device name: {defaultMic.FriendlyName}\nGUID: {defaultMic.ID}",
+                    "Current Microphone"
+                );
             }
-            else
+            catch (Exception ex)
             {
-                MessageBox.Show("GUID.txt is empty.");
+                MessageBox.Show($"Could not detect microphone: {ex.Message}");
             }
         });
-
+        menu.Items.Add("About", null, (s, e) =>
+        {
+            MessageBox.Show("Made by Existing_YT | @s1mpl7_e8i5t1ng on YT | github.com/ExistingYT");
+        });
+        menu.Items.Add("Version", null, (s, e) =>
+        {
+            MessageBox.Show("Version V5");
+        });
         menu.Items.Add("Exit", null, (s, e) =>
         {
             Application.Exit();
         });
-
+        var checkTimer = new Timer();
+        checkTimer.Interval = 100;
+        checkTimer.Tick += (s, e) =>
+        {
+            try
+            {
+                var current = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
+                if (current.ID != Program.targetGuid)
+                {
+                    Program.ChangeDeviceGUID();
+                }
+            }
+            catch { }
+        };
+        checkTimer.Start();
         tray.ContextMenuStrip = menu;
     }
 

@@ -1,62 +1,83 @@
 ﻿using NAudio.CoreAudioApi;
-using System.Diagnostics;
-using System;
+using Timer = System.Windows.Forms.Timer;
+
 namespace MicMonitor
 {
     internal class Program
     {
         public static string targetGuid;
         public static string CurrentColor = "";
+        public static MMDevice mic = null;
+        private static MMDeviceEnumerator enumerator = new MMDeviceEnumerator();
+        public static SysIcnTray tray = null;
 
+        public static void AudioThingName(AudioVolumeNotificationData data)
+        {
+            try
+            {
+                IconChanger();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error updating icon:\n" + ex.Message);
+            }
+        }
         public static void ChangeDeviceGUID()
         {
-            string installPath = AppDomain.CurrentDomain.BaseDirectory;
-            string guidPath = Path.Combine(installPath, "GUID.txt");
-            string scriptPath = Path.Combine(installPath, "FindGUID.ps1");
-
             targetGuid = null;
 
             try
             {
-                if (File.Exists(guidPath))
-                    targetGuid = File.ReadAllText(guidPath).Trim();
-
-                if (string.IsNullOrWhiteSpace(targetGuid))
+                var defaultMic = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
+                targetGuid = defaultMic.ID;
+                if (mic != null)
                 {
-                    ProcessStartInfo psi = new ProcessStartInfo
-                    {
-                        FileName = "powershell.exe",
-                        Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                        UseShellExecute = false,
-                        CreateNoWindow = true,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true
-                    };
-
-                    using (Process process = Process.Start(psi))
-                    {
-                        string output = process.StandardOutput.ReadToEnd();
-                        string error = process.StandardError.ReadToEnd();
-
-                        process.WaitForExit();
-
-                        if (process.ExitCode != 0)
-                        {
-                            MessageBox.Show("PowerShell error:\n" + error);
-                            return;
-                        }
-                    }
-
-                    if (File.Exists(guidPath))
-                        targetGuid = File.ReadAllText(guidPath).Trim();
+                    try { mic.AudioEndpointVolume.OnVolumeNotification -= AudioThingName; } catch { }
+                    try { mic.Dispose(); } catch { }
+                    mic = null;
                 }
+                try
+                {
+                    mic = enumerator.GetDevice($"{targetGuid}");
+                }
+                catch
+                {
+                    mic = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
+                }
+                mic.AudioEndpointVolume.OnVolumeNotification -= AudioThingName;
+                mic.AudioEndpointVolume.OnVolumeNotification += AudioThingName;
+                IconChanger();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error:\n" + ex.Message);
+                MessageBox.Show("Error finding microphone GUID:\n" + ex.Message);
             }
         }
 
+        public static void IconChanger()
+        {
+            if (mic == null || tray == null)
+                return;
+            
+            if (mic.AudioEndpointVolume.Mute)
+            {
+                tray.ChangeIcon($"NA{CurrentColor}.ico");
+                tray.ChangeTitle("Your Mic Is NOT Active.");
+                        
+            }
+            else if(!mic.AudioEndpointVolume.Mute)
+            {
+                tray.ChangeIcon($"IA{CurrentColor}.ico");
+                tray.ChangeTitle("Your Mic Is Active.");
+            }
+            else
+            {
+                tray.ChangeIcon($"Err.ico");
+                tray.ChangeTitle("Somthing happend.");
+            }
+            
+        }
+        
         [STAThread]
         static void Main(string[] args)
         {
@@ -70,76 +91,47 @@ namespace MicMonitor
                         CurrentColor = "";
                     }
                 }
-
-                using var enumerator = new MMDeviceEnumerator();
+                tray = new SysIcnTray();          
                 ChangeDeviceGUID();
-                MMDevice mic = null;
 
-                try
-                {
-                    mic = enumerator.GetDevice($"{targetGuid}");
-                }
-                catch
-                {
-                    mic = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
-                }
-
-                using var tray = new SysIcnTray();
 
                 SysIcnTray.AppSignals.NewIcnClr = (newColor) =>
                 {
                     CurrentColor = (newColor == "DF") ? "" : newColor;
-
-                    if (mic.AudioEndpointVolume.Mute)
+                    IconChanger();
+                };
+                SysIcnTray.AppSignals.HaveMuted = (Mute) =>
+                {
+                    if (Mute)
                     {
-                        tray.ChangeIcon($"NA{CurrentColor}.ico");
-                        tray.ChangeTitle("Your Mic Is NOT Active.");
+                        mic.AudioEndpointVolume.Mute = true;
+                        IconChanger();
                     }
-                    else
+                    else if(!Mute)
                     {
-                        tray.ChangeIcon($"IA{CurrentColor}.ico");
-                        tray.ChangeTitle("Your Mic Is Active.");
+                        mic.AudioEndpointVolume.Mute = false;
+                        IconChanger();
                     }
                 };
-
-                if (mic.AudioEndpointVolume.Mute)
-                {
-                    tray.ChangeIcon($"NA{CurrentColor}.ico");
-                    tray.ChangeTitle("Your Mic Is NOT Active.");
-                }
-                else if (!mic.AudioEndpointVolume.Mute)
-                {
-                    tray.ChangeIcon($"IA{CurrentColor}.ico");
-                    tray.ChangeTitle("Your Mic Is Active.");
-                }
-                else
-                {
-                    tray.ChangeIcon("Err.ico");
-                    tray.ChangeTitle("Something went wrong.");
-                }
-
-                mic.AudioEndpointVolume.OnVolumeNotification += (AudioVolumeNotificationData data) =>
-                {
-                    if (data.Muted)
-                    {
-                        tray.ChangeIcon($"NA{CurrentColor}.ico");
-                        tray.ChangeTitle("Your Mic Is NOT Active.");
-                    }
-                    else if (!data.Muted)
-                    {
-                        tray.ChangeIcon($"IA{CurrentColor}.ico");
-                        tray.ChangeTitle("Your Mic Is Active.");
-                    }
-                    else
-                    {
-                        tray.ChangeIcon("Err.ico");
-                        tray.ChangeTitle("Something went wrong.");
-                    }
-                };
-
+                IconChanger();
+                var checkTimer = new Timer();
+               checkTimer.Interval = 100;
+               checkTimer.Tick += (s, e) =>
+               {
+                   try
+                   {
+                       var current = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
+                       if (current.ID != targetGuid)
+                       {
+                           ChangeDeviceGUID();
+                       }
+                   }
+                   catch { }
+               };
+               checkTimer.Start();
                 Application.Run();
 
-                mic.Dispose();
+                mic?.Dispose();
             }
             catch (Exception ex)
             {
