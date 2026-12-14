@@ -1,10 +1,5 @@
-﻿using System;
-using System.Drawing;
-using System.IO;
-using System.Windows.Forms;
-using MicMonitor;
+﻿using MicMonitor;
 using NAudio.CoreAudioApi;
-using Timer = System.Windows.Forms.Timer;
 
 public class SysIcnTray : IDisposable
 {
@@ -18,7 +13,7 @@ public class SysIcnTray : IDisposable
 
     public SysIcnTray()
     {
-        using var enumerator = new MMDeviceEnumerator();
+        bool MUTE;
         tray = new NotifyIcon
         {
             Icon = SystemIcons.Application,
@@ -27,9 +22,17 @@ public class SysIcnTray : IDisposable
         };
         Program.ChangeDeviceGUID();
         var menu = new ContextMenuStrip();
+        menu.SizeChanged += (_, _) =>
+        {
+            int radius = Math.Min(menu.LogicalToDeviceUnits(10), Math.Min(menu.Width, menu.Height) / 2);
+            if (radius <= 0) return;
+
+            using var outline = new System.Drawing.Drawing2D.GraphicsPath();
+            outline.AddRoundedRectangle(menu.ClientRectangle, new Size(radius, radius));
+            menu.Region = new Region(outline);
+        };
         menu.Items.Add("Mute/UnMute", null, (s, e) =>
         {
-            bool MUTE;
             if (Program.mic.AudioEndpointVolume.Mute)
             {
                 MUTE = false;
@@ -40,7 +43,6 @@ public class SysIcnTray : IDisposable
                 MUTE = true;
                 AppSignals.HaveMuted?.Invoke(MUTE);
             }
-            Program.ChangeDeviceGUID();
         });
         menu.Items.Add("Icon Color", null, (s, e) =>
         {
@@ -53,7 +55,7 @@ public class SysIcnTray : IDisposable
             try
             {
                 using var enumerator = new MMDeviceEnumerator();
-                var defaultMic = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
+                using var defaultMic = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
                 MessageBox.Show(
                     $"Device name: {defaultMic.FriendlyName}\nGUID: {defaultMic.ID}",
                     "Current Microphone"
@@ -70,27 +72,12 @@ public class SysIcnTray : IDisposable
         });
         menu.Items.Add("Version", null, (s, e) =>
         {
-            MessageBox.Show("Version V5");
+            MessageBox.Show("Version V5.1");
         });
         menu.Items.Add("Exit", null, (s, e) =>
         {
             Application.Exit();
         });
-        var checkTimer = new Timer();
-        checkTimer.Interval = 100;
-        checkTimer.Tick += (s, e) =>
-        {
-            try
-            {
-                var current = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
-                if (current.ID != Program.targetGuid)
-                {
-                    Program.ChangeDeviceGUID();
-                }
-            }
-            catch { }
-        };
-        checkTimer.Start();
         tray.ContextMenuStrip = menu;
     }
 

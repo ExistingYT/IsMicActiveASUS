@@ -28,7 +28,7 @@ namespace MicMonitor
 
             try
             {
-                var defaultMic = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
+                using var defaultMic = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
                 targetGuid = defaultMic.ID;
                 if (mic != null)
                 {
@@ -115,12 +115,12 @@ namespace MicMonitor
                 };
                 IconChanger();
                 var checkTimer = new Timer();
-               checkTimer.Interval = 100;
+               checkTimer.Interval = 500;
                checkTimer.Tick += (s, e) =>
                {
                    try
                    {
-                       var current = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
+                       using var current = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
                        if (current.ID != targetGuid)
                        {
                            ChangeDeviceGUID();
