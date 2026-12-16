@@ -13,7 +13,6 @@ public class SysIcnTray : IDisposable
 
     public SysIcnTray()
     {
-        bool MUTE;
         tray = new NotifyIcon
         {
             Icon = SystemIcons.Application,
@@ -35,13 +34,11 @@ public class SysIcnTray : IDisposable
         {
             if (Program.mic.AudioEndpointVolume.Mute)
             {
-                MUTE = false;
-                AppSignals.HaveMuted?.Invoke(MUTE);
+                AppSignals.HaveMuted?.Invoke(false);
             }
             else if (!Program.mic.AudioEndpointVolume.Mute)
             {
-                MUTE = true;
-                AppSignals.HaveMuted?.Invoke(MUTE);
+                AppSignals.HaveMuted?.Invoke(true);
             }
         });
         menu.Items.Add("Icon Color", null, (s, e) =>
@@ -68,11 +65,8 @@ public class SysIcnTray : IDisposable
         });
         menu.Items.Add("About", null, (s, e) =>
         {
-            MessageBox.Show("Made by Existing_YT | @s1mpl7_e8i5t1ng on YT | github.com/ExistingYT");
-        });
-        menu.Items.Add("Version", null, (s, e) =>
-        {
-            MessageBox.Show("Version V5.1");
+            using var aboutWindow = new AboutWindow();
+            aboutWindow.ShowDialog();
         });
         menu.Items.Add("Exit", null, (s, e) =>
         {
@@ -114,37 +108,149 @@ public class ColorPickerWindow : Form
         this.FormBorderStyle = FormBorderStyle.FixedDialog;
         this.MaximizeBox = false;
         this.MinimizeBox = false;
+       var btn1 = new Button
+       {
+           Text = "Default",
+           Location = new Point(30, 15), 
+           Size = new Size(160, 32),
+           BackColor = System.Drawing.Color.White
+       };
 
-        var colors = new (string Name, string Suffix)[]
+       btn1.Click += (s, e) =>
+       {
+           File.WriteAllText("Clr.txt", "DF");
+           SysIcnTray.AppSignals.NewIcnClr?.Invoke("DF");
+           this.Close();
+       };
+       var btn2 = new Button
+       {
+           Text = "Red",
+           Location = new Point(30, 55), 
+           Size = new Size(160, 32),
+           BackColor = System.Drawing.Color.DarkRed,
+           ForeColor =  Color.White
+       };
+
+       btn2.Click += (s, e) =>
+       {
+           File.WriteAllText("Clr.txt", "_1");
+           SysIcnTray.AppSignals.NewIcnClr?.Invoke("_1");
+           this.Close();
+       };
+       var btn3 = new Button
+       {
+           Text = "Yellow",
+           Location = new Point(30, 95), 
+           Size = new Size(160, 32),
+           BackColor = System.Drawing.Color.LightYellow
+       };
+
+       btn3.Click += (s, e) =>
+       {
+           File.WriteAllText("Clr.txt", "_2");
+           SysIcnTray.AppSignals.NewIcnClr?.Invoke("_2");
+           this.Close();
+       };
+       var btn4 = new Button
+       {
+           Text = "Green",
+           Location = new Point(30, 135), 
+           Size = new Size(160, 32),
+           BackColor = System.Drawing.Color.Green
+       };
+
+       btn4.Click += (s, e) =>
+       {
+           File.WriteAllText("Clr.txt", "_3");
+           SysIcnTray.AppSignals.NewIcnClr?.Invoke("_3");
+           this.Close();
+       };
+       var btn5 = new Button
+       {
+           Text = "Light Blue",
+           Location = new Point(30, 175), 
+           Size = new Size(160, 32),
+           BackColor = System.Drawing.Color.LightBlue
+       };
+
+       btn5.Click += (s, e) =>
+       {
+           File.WriteAllText("Clr.txt", "_4");
+           SysIcnTray.AppSignals.NewIcnClr?.Invoke("_4");
+           this.Close();
+       };
+       var btn6 = new Button
+       {
+           Text = "Dark Blue",
+           Location = new Point(30, 215), 
+           Size = new Size(160, 32),
+           BackColor = System.Drawing.Color.MidnightBlue,
+           ForeColor =  Color.White
+       };
+
+       btn6.Click += (s, e) =>
+       {
+           File.WriteAllText("Clr.txt", "_5");
+           SysIcnTray.AppSignals.NewIcnClr?.Invoke("_5");
+           this.Close();
+       };
+       var btn7 = new Button
+       {
+           Text = "Pink",
+           Location = new Point(30, 255), 
+           Size = new Size(160, 32),
+           BackColor = System.Drawing.Color.Pink
+       };
+
+       btn7.Click += (s, e) =>
+       {
+           File.WriteAllText("Clr.txt", "_6");
+           SysIcnTray.AppSignals.NewIcnClr?.Invoke("_6");
+           this.Close();
+       };
+       this.Controls.Add(btn1);
+       this.Controls.Add(btn2);
+       this.Controls.Add(btn3);
+       this.Controls.Add(btn4);
+       this.Controls.Add(btn5);
+       this.Controls.Add(btn6);
+       this.Controls.Add(btn7);
+    }
+}
+public class AboutWindow : Form
+{
+    public AboutWindow()
+    {
+        this.Text = "About this Program";
+        this.ClientSize = new Size(360, 200);
+        this.StartPosition = FormStartPosition.CenterScreen;
+        this.FormBorderStyle = FormBorderStyle.FixedDialog;
+        this.MaximizeBox = false;
+        this.MinimizeBox = false;
+
+        var picture = new PictureBox
         {
-            ("Black with White BG", "DF"),
-            ("Red", "_1"),
-            ("Yellow", "_2"),
-            ("Green", "_3"),
-            ("Light Blue", "_4"),
-            ("Dark Blue", "_5"),
-            ("Pink", "_6")
+            Location = new Point(20, 25),
+            Size = new Size(120, 120),
+            SizeMode = PictureBoxSizeMode.Zoom
         };
 
-        int top = 15;
-        foreach (var (name, suffix) in colors)
+        string imagePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "1.jpg");
+        if (File.Exists(imagePath))
+            picture.Image = Image.FromFile(imagePath);
+        else
+            picture.BorderStyle = BorderStyle.FixedSingle;
+
+        var credits = new Label
         {
-            var btn = new Button
-            {
-                Text = name,
-                Location = new Point(30, top),
-                Size = new Size(160, 32)
-            };
+            Text = "Version 5.2\nMade by Existing_YT\n@s1mpl7_e8i5t1ng on YT\ngithub.com/ExistingYT",
+            Location = new Point(160, 35),
+            Size = new Size(180, 90),
+            AutoSize = false
+        };
 
-            btn.Click += (s, e) =>
-            {
-                File.WriteAllText("Clr.txt", suffix);
-                SysIcnTray.AppSignals.NewIcnClr?.Invoke(suffix);
-                this.Close();
-            };
-
-            this.Controls.Add(btn);
-            top += 40;
-        }
+        this.Controls.Add(picture);
+        this.Controls.Add(credits);
     }
+
 }
